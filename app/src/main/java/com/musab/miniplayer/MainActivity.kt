@@ -389,6 +389,24 @@ fun MiniPlayerApp() {
             favoriteEntries.map { it.songKey }.toSet()
         }
     val coroutineScope = rememberCoroutineScope()
+    val toggleFavorite: (Song) -> Unit = { song ->
+        if (song.id != 0L && song.uri != Uri.EMPTY) {
+            val songKey = song.stableKey()
+            coroutineScope.launch {
+                if (songKey in favoriteKeys) {
+                    favoriteDao.removeFavorite(songKey)
+                } else {
+                    favoriteDao.addFavorite(
+                        FavoriteEntity(
+                            songKey = songKey,
+                            mediaStoreId = song.id,
+                            contentUri = song.uri.toString(),
+                        ),
+                    )
+                }
+            }
+        }
+    }
 
     var isPlaying by remember {
         mutableStateOf(false)
@@ -946,8 +964,6 @@ fun MiniPlayerApp() {
                                     }
                                 },
                                 label = "PlayerLibraryTransition",
-                            ) { screen ->
-                                if (screen == "player") {
                                     if (showQueue) {
                                         QueueScreen(
                                             songs = currentQueueSongs,
@@ -980,26 +996,8 @@ fun MiniPlayerApp() {
                                             onPrevious = { previousSong() },
                                             onNext = { nextSong() },
                                             onShuffle = { toggleShuffle() },
+                                            onFavorite = { toggleFavorite(selectedSong) },
                                             onRepeat = { cycleRepeat() },
-                                            onFavorite = {
-                                                val song = selectedSong
-                                                if (song.id != 0L && song.uri != Uri.EMPTY) {
-                                                    val songKey = song.stableKey()
-                                                    coroutineScope.launch {
-                                                        if (songKey in favoriteKeys) {
-                                                            favoriteDao.removeFavorite(songKey)
-                                                        } else {
-                                                            favoriteDao.addFavorite(
-                                                                FavoriteEntity(
-                                                                    songKey = songKey,
-                                                                    mediaStoreId = song.id,
-                                                                    contentUri = song.uri.toString(),
-                                                                ),
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            },
                                             onPlay = {
                                                 val activePlayer = player
                                                 if (
