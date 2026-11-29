@@ -689,6 +689,61 @@ fun MiniPlayerApp() {
     }
 
     // تحديث الوقت وشريط التقدم
+        // استعادة حالة التشغيل الحالية من خدمة الموسيقى
+    LaunchedEffect(player, songs) {
+        val connectedPlayer = player ?: return@LaunchedEffect
+
+        if (connectedPlayer.mediaItemCount == 0) {
+            return@LaunchedEffect
+        }
+
+        val restoredQueue =
+            (0 until connectedPlayer.mediaItemCount).map { index ->
+                val mediaItem = connectedPlayer.getMediaItemAt(index)
+                val songId = mediaItem.mediaId.toLongOrNull()
+
+                songs.firstOrNull { it.id == songId }
+                    ?: Song(
+                        id = songId ?: -(index.toLong() + 1L),
+                        title = mediaItem.mediaMetadata.title?.toString()
+                            ?: "Unknown Title",
+                        artist = mediaItem.mediaMetadata.artist?.toString()
+                            ?: "Unknown Artist",
+                        duration = 0L,
+                        uri = mediaItem.localConfiguration?.uri ?: Uri.EMPTY,
+                        albumId = 0L,
+                        album = mediaItem.mediaMetadata.albumTitle?.toString()
+                            ?: "Unknown Album",
+                    )
+            }
+
+        currentQueueSongs = restoredQueue
+
+        val currentIndex = connectedPlayer.currentMediaItemIndex
+        val restoredSong = restoredQueue.getOrNull(currentIndex)
+
+        if (restoredSong != null) {
+            selectedSong = restoredSong
+        }
+
+        isPlaying = connectedPlayer.isPlaying
+        isShuffleEnabled = connectedPlayer.shuffleModeEnabled
+        repeatMode = connectedPlayer.repeatMode
+
+        currentPosition = connectedPlayer.currentPosition.coerceAtLeast(0L)
+
+        val duration = connectedPlayer.duration
+            .takeIf { it > 0 }
+            ?: (restoredSong?.duration ?: 0L)
+
+        progress =
+            if (duration > 0L) {
+                (currentPosition.toFloat() / duration.toFloat())
+                    .coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+    }
     LaunchedEffect(isPlaying, selectedSong.id, player) {
         val connectedPlayer = player ?: return@LaunchedEffect
 
